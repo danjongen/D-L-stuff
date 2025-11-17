@@ -26,17 +26,12 @@ This Google Apps Script automatically syncs your Google Sheets data to Google Ca
 - Smart duplicate detection and removal
 - Rate limiting to avoid API quota issues
 
-### 5. **Color-Coded Events**
-- Automatically assigns colors based on column names:
-  - Dan → Blue
-  - Lily → Pink
-  - Jasmine/Jas → Purple
-  - Google → Green
-  - BSB → Orange
-  - Jelly → Red
-  - Microsoft/MS → Blue
-  - OpenAI → Gray
-  - Visa → Yellow
+### 5. **Dynamic Color-Coded Events**
+- Automatically matches calendar event colors to your sheet's column header colors
+- Reads the background color from each column header in your Google Sheet
+- Maps to the closest available Google Calendar event color
+- Supported calendar colors: Blue, Green, Red, Yellow, Orange, Cyan, Gray, Purple/Mauve, Pink/Pale Red, Pale Blue, Pale Green
+- Simply color your column headers in the sheet - no code changes needed!
 
 ## Setup Instructions
 
@@ -146,12 +141,42 @@ Shows when the last sync ran, if a sync is currently running, and how many trigg
 2. **Date Range Calculation**: Determines the overall date range from all sheets
 3. **Cleanup**: Removes existing sync events in the date range
 4. **Processing**: For each year sheet:
-   - Reads all data
+   - Reads all data and column header background colors
    - Identifies and skips placeholder columns
    - Creates events for each non-empty cell (excluding Date and placeholders)
-   - Applies color coding based on column names
+   - Applies color coding by mapping column header colors to calendar event colors
 5. **Duplicate Removal**: Final pass to catch any duplicate events
 6. **Logging**: Provides detailed statistics on what was processed
+
+## Color Mapping
+
+The script automatically reads the background color from each column header in your sheet and maps it to the closest Google Calendar event color:
+
+### How to Use Colors
+1. In your Google Sheet, select a column header cell
+2. Use the fill color tool to set a background color
+3. The script will automatically match it to the closest calendar color
+
+### Available Calendar Colors
+The script supports these Google Calendar event colors:
+- **Blue** - Default calendar blue
+- **Pale Blue** - Light blue
+- **Green** - Bright green
+- **Pale Green** - Light green
+- **Red** - Bright red
+- **Pale Red** - Light red/pink
+- **Yellow** - Bright yellow
+- **Orange** - Bright orange
+- **Cyan** - Light cyan/turquoise
+- **Gray** - Neutral gray
+- **Purple/Mauve** - Purple tones
+
+### Color Matching
+The script uses color distance algorithms to find the closest match:
+- If your header is bright blue → Maps to Blue
+- If your header is light pink → Maps to Pale Red
+- If your header is purple → Maps to Mauve
+- If your header is white/no color → Defaults to Blue
 
 ## Troubleshooting
 
@@ -190,19 +215,23 @@ Shows when the last sync ran, if a sync is currently running, and how many trigg
 
 1. **Multi-Sheet Support**: Processes all year-based sheets instead of just "Sheet1"
 2. **Placeholder Filtering**: Automatically skips "Column ##" placeholders
-3. **Future-Proof**: Automatically detects new year sheets
-4. **Better Organization**: Year context included in event descriptions
-5. **Enhanced Logging**: More detailed status messages and statistics
-6. **Improved Cleanup**: Cleans up based on actual sheet content
+3. **Dynamic Color Mapping**: Reads column header colors from your sheet instead of text-based color matching
+4. **Future-Proof**: Automatically detects new year sheets
+5. **Better Organization**: Year context included in event descriptions
+6. **Enhanced Logging**: More detailed status messages and statistics
+7. **Improved Cleanup**: Cleans up based on actual sheet content
 
 ### Migration from Old Script
 
 If you're migrating from the single-sheet version:
 
 1. Rename your sheet to a year (e.g., "2024")
-2. Run `conservativeCleanup()` to remove old events
-3. Run `syncSheetToCalendar()` to create events with the new format
-4. Set up automatic sync with `setupAutomaticSync()`
+2. Color your column headers with the background colors you want for calendar events
+3. Run `conservativeCleanup()` to remove old events
+4. Run `syncSheetToCalendar()` to create events with the new format
+5. Set up automatic sync with `setupAutomaticSync()`
+
+**Note**: The new version uses column header background colors instead of matching text patterns (like "Dan" or "Lily"). Make sure to set background colors on your column headers!
 
 ## Support
 

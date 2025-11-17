@@ -6,6 +6,7 @@
  * - Automatically processes all year-based sheets (2024, 2025, etc.)
  * - Future-proof: automatically handles new year sheets
  * - Filters out placeholder columns (Column ##)
+ * - Dynamic color mapping from sheet column colors to calendar events
  * - Cleans up events when sheet data changes
  * - Prevents duplicates with smart sync locking
  * - Comprehensive error handling and rate limiting
@@ -153,6 +154,71 @@ function isPlaceholderColumn(columnName) {
 }
 
 /**
+ * Get header background colors from sheet
+ * Returns an array of hex color codes for each column
+ */
+function getColumnHeaderColors(sheet) {
+  const headerRange = sheet.getRange(1, 1, 1, sheet.getLastColumn());
+  const backgrounds = headerRange.getBackgrounds()[0];
+  return backgrounds;
+}
+
+/**
+ * Convert hex color to closest Google Calendar event color
+ */
+function hexToCalendarColor(hexColor) {
+  // Remove # if present and convert to uppercase
+  const hex = hexColor.replace('#', '').toUpperCase();
+
+  // If no color or white/transparent, use default blue
+  if (!hex || hex === 'FFFFFF' || hex === 'FFF' || hex === '') {
+    return CalendarApp.EventColor.BLUE;
+  }
+
+  // Convert hex to RGB
+  const r = parseInt(hex.substring(0, 2), 16);
+  const g = parseInt(hex.substring(2, 4), 16);
+  const b = parseInt(hex.substring(4, 6), 16);
+
+  // Define approximate RGB values for Google Calendar colors
+  const calendarColors = {
+    PALE_BLUE: { r: 160, g: 200, b: 240, color: CalendarApp.EventColor.PALE_BLUE },
+    PALE_GREEN: { r: 180, g: 230, b: 180, color: CalendarApp.EventColor.PALE_GREEN },
+    MAUVE: { r: 210, g: 180, b: 210, color: CalendarApp.EventColor.MAUVE },
+    PALE_RED: { r: 240, g: 180, b: 180, color: CalendarApp.EventColor.PALE_RED },
+    YELLOW: { r: 255, g: 230, b: 130, color: CalendarApp.EventColor.YELLOW },
+    ORANGE: { r: 255, g: 180, b: 100, color: CalendarApp.EventColor.ORANGE },
+    CYAN: { r: 150, g: 230, b: 230, color: CalendarApp.EventColor.CYAN },
+    GRAY: { r: 160, g: 160, b: 160, color: CalendarApp.EventColor.GRAY },
+    BLUE: { r: 80, g: 140, b: 240, color: CalendarApp.EventColor.BLUE },
+    GREEN: { r: 80, g: 200, b: 120, color: CalendarApp.EventColor.GREEN },
+    RED: { r: 230, g: 80, b: 80, color: CalendarApp.EventColor.RED },
+    PINK: { r: 255, g: 150, b: 200, color: CalendarApp.EventColor.PALE_RED }, // Using PALE_RED for pink
+    PURPLE: { r: 150, g: 100, b: 200, color: CalendarApp.EventColor.MAUVE }
+  };
+
+  // Find closest color using Euclidean distance
+  let minDistance = Infinity;
+  let closestColor = CalendarApp.EventColor.BLUE;
+
+  for (const colorName in calendarColors) {
+    const cal = calendarColors[colorName];
+    const distance = Math.sqrt(
+      Math.pow(r - cal.r, 2) +
+      Math.pow(g - cal.g, 2) +
+      Math.pow(b - cal.b, 2)
+    );
+
+    if (distance < minDistance) {
+      minDistance = distance;
+      closestColor = cal.color;
+    }
+  }
+
+  return closestColor;
+}
+
+/**
  * Process a single year sheet
  */
 function processYearSheet(calendar, sheet) {
@@ -175,6 +241,9 @@ function processYearSheet(calendar, sheet) {
     }
 
     const headers = data[0];
+
+    // Get header background colors
+    const headerColors = getColumnHeaderColors(sheet);
 
     // Find date column
     const dateCol = findColumnIndex(headers, 'Date');
@@ -218,10 +287,11 @@ function processYearSheet(calendar, sheet) {
 
         const columnName = headers[colIndex];
         const cellValue = row[colIndex];
+        const columnColor = headerColors[colIndex];
 
         // Only create events if there's actual content
         if (cellValue && cellValue !== '' && cellValue.toString().trim() !== '') {
-          const eventInfo = createEventFromColumn(columnName, cellValue, sheetName);
+          const eventInfo = createEventFromColumn(columnName, cellValue, sheetName, columnColor);
           if (eventInfo) {
             if (createNewEvent(calendar, date, eventInfo)) {
               stats.eventsCreated++;
@@ -357,35 +427,13 @@ function clearExistingEventsInRange(calendar, dateRange) {
 }
 
 /**
- * Create event info based on column name with year context
+ * Create event info based on column with dynamic color from sheet
  */
-function createEventFromColumn(columnName, cellValue, sheetName) {
+function createEventFromColumn(columnName, cellValue, sheetName, columnColor) {
   const title = columnName.charAt(0).toUpperCase() + columnName.slice(1).toLowerCase();
 
-  // Determine color based on column name patterns
-  let color = CalendarApp.EventColor.BLUE; // Default
-
-  const columnLower = columnName.toLowerCase();
-
-  if (columnLower.includes('dan')) {
-    color = CalendarApp.EventColor.BLUE;
-  } else if (columnLower.includes('lily')) {
-    color = CalendarApp.EventColor.PINK;
-  } else if (columnLower.includes('jasmine') || columnLower.includes('jas')) {
-    color = CalendarApp.EventColor.PURPLE;
-  } else if (columnLower.includes('google')) {
-    color = CalendarApp.EventColor.GREEN;
-  } else if (columnLower.includes('bsb')) {
-    color = CalendarApp.EventColor.ORANGE;
-  } else if (columnLower.includes('jelly')) {
-    color = CalendarApp.EventColor.RED;
-  } else if (columnLower.includes('microsoft') || columnLower.includes('ms')) {
-    color = CalendarApp.EventColor.BLUE;
-  } else if (columnLower.includes('open') && columnLower.includes('ai')) {
-    color = CalendarApp.EventColor.GRAY;
-  } else if (columnLower.includes('visa')) {
-    color = CalendarApp.EventColor.YELLOW;
-  }
+  // Convert column header background color to calendar event color
+  const color = hexToCalendarColor(columnColor);
 
   return {
     title: `${title}: ${cellValue}`,
